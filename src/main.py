@@ -9,7 +9,9 @@ from fastapi import FastAPI
 
 from src.adapters.cuevana3 import Cuevana3Adapter
 from src.adapters.cuevan_net import CuevanNetAdapter
+from src.adapters.imdb_su import ImdbSuAdapter
 from src.api.catalog_sync import router as catalog_sync_router
+from src.api.media_add import router as media_add_router
 from src.api.routes import router
 from src.api.m3u import router as m3u_router
 from src.api.xtream import router as xtream_router
@@ -30,6 +32,7 @@ def _build_app() -> FastAPI:
         version="0.1.0",
     )
     app.include_router(router)
+    app.include_router(media_add_router)
     app.include_router(m3u_router)
     app.include_router(xtream_router)
     app.include_router(enrichment_router)
@@ -74,7 +77,8 @@ def create_app(override_catalog: Optional[CatalogService] = None) -> FastAPI:
             db = AsyncSessionLocal()
             adapter = Cuevana3Adapter()
             cuevan_net = CuevanNetAdapter()
-            catalog = CatalogService(providers=[adapter, cuevan_net], cache=CatalogCache(db))
+            imdb_su = ImdbSuAdapter()
+            catalog = CatalogService(providers=[adapter, cuevan_net, imdb_su], cache=CatalogCache(db))
             # Wire enricher
             global_enricher.set_providers([adapter, cuevan_net])
             from src.api.routes import _get_catalog
@@ -112,6 +116,7 @@ def create_app(override_catalog: Optional[CatalogService] = None) -> FastAPI:
                 await app.state.catalog_sync_service.shutdown()
             await adapter.close()
             await cuevan_net.close()
+            await imdb_su.close()
             await db.close()
 
     app = FastAPI(
