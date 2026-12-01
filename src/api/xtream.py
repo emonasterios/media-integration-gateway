@@ -47,9 +47,9 @@ async def _load_catalog_from_db(
     async with aiosqlite.connect(str(target)) as db:
         async with db.execute(
             "SELECT m.id, m.title, m.original_title, m.media_type, m.year, m.synopsis, m.poster_url, m.genres, "
-            "MIN(s.url) as source_url "
+            "MIN(s.url) as source_url, MIN(s.provider) as source_provider "
             "FROM media m "
-            "JOIN sources s ON s.media_id = m.id AND s.provider = 'cuevana3' AND s.catalog_presence = 'present' "
+            "JOIN sources s ON s.media_id = m.id AND s.provider IN ('cuevana3', 'imdb_su') AND s.catalog_presence = 'present' "
             "WHERE m.media_type = ? "
             "GROUP BY m.id, m.title, m.original_title, m.media_type, m.year, m.synopsis, m.poster_url, m.genres "
             "ORDER BY m.id",
@@ -59,7 +59,7 @@ async def _load_catalog_from_db(
     return [
         MediaItem(
             media_id=str(row[0]),
-            provider="cuevana3",
+            provider=row[9] or "cuevana3",
             provider_id=row[8] or str(row[0]),
             title=row[1],
             original_title=row[2],
@@ -110,12 +110,12 @@ async def _load_single_movie_from_db(
         else:
             extra_cols.append("NULL as country")
         
-        select_cols = ", ".join(base_cols + extra_cols + ["s.url as source_url"])
+        select_cols = ", ".join(base_cols + extra_cols + ["s.url as source_url", "s.provider as source_provider"])
         
         async with db.execute(
             f"SELECT {select_cols} "
             "FROM media m "
-            "JOIN sources s ON s.media_id = m.id AND s.provider = 'cuevana3' AND s.catalog_presence = 'present' "
+            "JOIN sources s ON s.media_id = m.id AND s.provider IN ('cuevana3', 'imdb_su') AND s.catalog_presence = 'present' "
             "WHERE m.media_type = 'movie' AND m.id = ? "
             "GROUP BY m.id",
             (media_id,),
@@ -127,7 +127,7 @@ async def _load_single_movie_from_db(
     # 8=cast, 9=director, 10=duration, 11=rating, 12=country, 13=source_url
     return MediaItem(
         media_id=str(row[0]),
-        provider="cuevana3",
+        provider=row[14] or "cuevana3",
         provider_id=row[13] or str(row[0]),
         title=row[1],
         original_title=row[2],
