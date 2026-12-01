@@ -74,6 +74,11 @@ class CatalogService:
     def provider_names(self) -> list[str]:
         return list(self._providers.keys())
 
+    @property
+    def cache(self) -> CatalogCache | None:
+        """Caché persistente configurada para el servicio, si existe."""
+        return self._cache
+
     def get_provider(self, name: str) -> MediaProvider:
         if name not in self._providers:
             raise KeyError(f"Proveedor desconocido: {name}. Disponibles: {self.provider_names}")
