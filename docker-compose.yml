@@ -12,7 +12,7 @@ services:
     environment:
       - DATABASE_URL=sqlite+aiosqlite:///./data/gateway.db
       # IDs internos (no stream_id) añadidos expresamente por el operador.
-      - MANUAL_MOVIE_IDS=3724
+      - MANUAL_MOVIE_IDS=3724,23826
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz', timeout=4)"]
       interval: 30s
