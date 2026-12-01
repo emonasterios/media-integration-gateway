@@ -126,6 +126,7 @@ def create_app(override_catalog: Optional[CatalogService] = None) -> FastAPI:
     )
 
     app.include_router(router)
+    app.include_router(media_add_router)
     app.include_router(m3u_router)
     app.include_router(xtream_router)
     app.include_router(enrichment_router)
