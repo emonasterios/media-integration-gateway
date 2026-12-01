@@ -31,6 +31,20 @@ class DummyCatalog:
     def get_provider(self, provider: str):
         return self._provider if provider == "imdb_su" else None
 
+    async def _save_to_cache(self, provider: str, item: MediaItem):
+        if self.cache is not None:
+            await self.cache.save_media(
+                {
+                    "title": item.title,
+                    "original_title": item.title,
+                    "media_type": item.media_type.value,
+                    "year": item.year,
+                    "synopsis": item.overview,
+                    "poster_url": item.poster_url,
+                },
+                [{"provider": provider, "url": item.provider_id, "quality": "auto", "language": "es"}],
+            )
+
 
 @pytest.fixture
 def app_with_media_route():

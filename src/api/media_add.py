@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import re
 
 import httpx
@@ -50,24 +49,6 @@ async def add_media(
     if item is None:
         raise HTTPException(status_code=404, detail=f"Contenido no encontrado: {tt_id}")
 
-    if catalog.cache is not None:
-        item_data = {
-            "title": item.title,
-            "original_title": item.title,
-            "media_type": item.media_type.value,
-            "year": item.year,
-            "synopsis": item.overview,
-            "poster_url": item.poster_url,
-            "genres": json.dumps(item.genres or []),
-        }
-        sources_data = [
-            {
-                "provider": provider,
-                "url": tt_id,
-                "quality": "auto",
-                "language": "es",
-            }
-        ]
-        await catalog.cache.save_media(item_data, sources_data)
+    await catalog._save_to_cache(provider, item)
 
     return item
