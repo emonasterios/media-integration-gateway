@@ -5,6 +5,7 @@ from __future__ import annotations
 import aiosqlite
 import json
 import logging
+import os
 import os.path
 from datetime import datetime
 from pathlib import Path
@@ -18,6 +19,21 @@ from src.services.catalog import CatalogService
 
 DB_PATH = Path(__file__).resolve().parent.parent.parent / "data" / "gateway.db"
 MOVIE_STREAM_ID_BASE = 100_000
+MANUAL_VOD_CATEGORY_ID = "9000"
+MANUAL_VOD_CATEGORY_NAME = "Añadidas manualmente"
+
+
+def _manual_movie_ids() -> set[str]:
+    """IDs internos que el operador añadió manualmente al catálogo."""
+    return {
+        value.strip()
+        for value in os.getenv("MANUAL_MOVIE_IDS", "").split(",")
+        if value.strip()
+    }
+
+
+def _is_manual_movie(item: MediaItem) -> bool:
+    return str(item.media_id) in _manual_movie_ids()
 
 
 async def _load_catalog_from_db(
@@ -300,7 +316,14 @@ async def xtream_player_api(
         for movie in movies:
             genres.update(movie.genres or [])
         if genres:
-            return _build_genre_categories(movies)
+            categories = _build_genre_categories(movies)
+            if any(_is_manual_movie(movie) for movie in movies):
+                categories.append({
+                    "category_id": MANUAL_VOD_CATEGORY_ID,
+                    "category_name": MANUAL_VOD_CATEGORY_NAME,
+                    "parent_id": 0,
+                })
+            return categories
         # Fallback: leer del caché en memoria de catalog_service
         movies: list[MediaItem] = []
         cache = getattr(catalog_service, "_catalog_cache", {})
@@ -330,6 +353,17 @@ async def xtream_player_api(
             genres_set.update(m.genres or [])
         sorted_genres = sorted(genres_set)
         if category_id:
+            if category_id == MANUAL_VOD_CATEGORY_ID:
+                unique_movies = [m for m in unique_movies if _is_manual_movie(m)]
+                return [
+                    _media_item_to_vod_stream(
+                        item,
+                        idx,
+                        sorted_genres,
+                        category_id=MANUAL_VOD_CATEGORY_ID,
+                    )
+                    for idx, item in enumerate(unique_movies, 1)
+                ]
             try:
                 idx = int(category_id)
             except ValueError:
@@ -339,7 +373,14 @@ async def xtream_player_api(
             target_genre = sorted_genres[idx - 1]
             unique_movies = [m for m in unique_movies if m.genres and target_genre in m.genres]
         return [
-            _media_item_to_vod_stream(item, idx, sorted_genres, category_id=category_id)
+            _media_item_to_vod_stream(
+                item,
+                idx,
+                sorted_genres,
+                category_id=(
+                    MANUAL_VOD_CATEGORY_ID if _is_manual_movie(item) else category_id
+                ),
+            )
             for idx, item in enumerate(unique_movies, 1)
         ]
 

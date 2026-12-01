@@ -524,6 +524,52 @@ def test_player_api_get_vod_streams(client, temp_db_path):
         xtream_module.DB_PATH = original_db_path
 
 
+def test_manual_movie_has_own_category(client, temp_db_path, monkeypatch):
+    """Una película marcada manualmente aparece solo en su categoría operativa."""
+    monkeypatch.setenv("MANUAL_MOVIE_IDS", "1")
+    original_db_path = xtream_module.DB_PATH
+    xtream_module.DB_PATH = temp_db_path
+    try:
+        categories = client.get(
+            "/player_api.php",
+            params={
+                "username": "test",
+                "password": "test",
+                "action": "get_vod_categories",
+            },
+        ).json()
+        assert {
+            "category_id": "9000",
+            "category_name": "Añadidas manualmente",
+            "parent_id": 0,
+        } in categories
+
+        manual_movies = client.get(
+            "/player_api.php",
+            params={
+                "username": "test",
+                "password": "test",
+                "action": "get_vod_streams",
+                "category_id": "9000",
+            },
+        ).json()
+        assert [item["name"] for item in manual_movies] == ["Test Movie"]
+        assert manual_movies[0]["category_id"] == "9000"
+
+        all_movies = client.get(
+            "/player_api.php",
+            params={
+                "username": "test",
+                "password": "test",
+                "action": "get_vod_streams",
+            },
+        ).json()
+        manual = next(item for item in all_movies if item["name"] == "Test Movie")
+        assert manual["category_id"] == "9000"
+    finally:
+        xtream_module.DB_PATH = original_db_path
+
+
 def test_player_api_get_vod_streams_filtered_by_category(client, temp_db_path):
     """GET /player_api.php?action=get_vod_streams&category_id filtra por género y mantiene category_id correcto."""
     original_db_path = xtream_module.DB_PATH
